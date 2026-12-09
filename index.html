@@ -46,6 +46,10 @@
     <!-- html2canvas para exportación a imagen PNG -->
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
+    <!-- Chart.js + Annotation Plugin para gráficos evolutivos y línea de meta 46% -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+
     <style>
         body {
             font-family: 'Segoe UI', SegoeUI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
@@ -78,13 +82,17 @@
         .dash-table tbody tr {
             border-bottom: 1px solid #e2e8f0;
             cursor: pointer;
+            transition: background-color 0.15s ease;
         }
         .dash-table tbody tr.row-selected {
-            background-color: #eef4fb !important;
+            background-color: #dbeafe !important;
             box-shadow: inset 4px 0 0 #08203e;
         }
-        .dash-table tbody tr.row-selected td:first-child {
+        .dash-table tbody tr.row-selected td {
+            background-color: #dbeafe !important;
             color: #08203e;
+        }
+        .dash-table tbody tr.row-selected td:first-child {
             font-weight: 800;
         }
         .tabular-nums {
@@ -165,7 +173,7 @@
                     </select>
                 </div>
 
-                <button id="btn-export-full-png" type="button" disabled title="Exportar informe completo como imagen PNG" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-sm transition-all active:scale-95">
+                <button id="btn-export-full-png" type="button" disabled title="Exportar vista actual como imagen PNG" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-sm transition-all active:scale-95">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
@@ -225,382 +233,587 @@
     <!-- CONTENIDO PRINCIPAL DEL INFORME -->
     <main id="dashboard-wrapper" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-8 space-y-5 bg-[#f4f5f8]">
 
-        <!-- 1. ENCABEZADO EJECUTIVO ESTILO IMAGEN DE REFERENCIA -->
-        <section class="exec-hero text-white p-5 sm:p-7">
-            <div class="flex flex-col gap-5">
-                <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
-                    <div class="space-y-1 min-w-0">
-                        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
-                            Experiencia Clientes Sucursal/Zona
-                        </h1>
-                        <p id="header-context-badge" class="text-sm sm:text-base text-slate-300 font-medium">
-                            Zona: TODAS • Interacción: TTP
-                        </p>
+        <!-- NAVEGACIÓN POR PESTAÑAS -->
+        <nav class="card-surface p-2 flex flex-wrap items-center gap-2" aria-label="Pestañas del Informe">
+            <button id="tab-btn-resumen" type="button" class="tab-nav-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#08203e] text-white shadow-sm transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+                <span>Resumen Sucursal / Zona</span>
+            </button>
+
+            <button id="tab-btn-evolutivo" type="button" class="tab-nav-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path>
+                </svg>
+                <span>Evolutivo Mensual</span>
+            </button>
+        </nav>
+
+        <!-- =====================================================================
+             PESTAÑA 1: RESUMEN SUCURSAL / ZONA (VISTA ORIGINAL)
+             ===================================================================== -->
+        <div id="tab-panel-resumen" class="space-y-5">
+
+            <!-- 1. ENCABEZADO EJECUTIVO -->
+            <section class="exec-hero text-white p-5 sm:p-7">
+                <div class="flex flex-col gap-5">
+                    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                                Experiencia Clientes Sucursal/Zona
+                            </h1>
+                            <p id="header-context-badge" class="text-sm sm:text-base text-slate-300 font-medium">
+                                Zona: TODAS • Interacción: TTP
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap shrink-0">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#0d3b36] border border-emerald-400/35 text-xs font-semibold text-emerald-200 shadow-sm">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                <span id="header-sync-text">Google Sheets Live</span>
+                            </span>
+                            <span id="header-period-badge" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#163861] border border-sky-300/25 text-xs font-semibold text-slate-100 shadow-sm">
+                                Período: -
+                            </span>
+                            <span id="header-offices-badge" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#273c56] border border-slate-400/30 text-xs font-bold uppercase tracking-wider text-slate-100 shadow-sm">
+                                0 SUCURSALES
+                            </span>
+                        </div>
                     </div>
 
-                    <div class="flex items-center gap-2 flex-wrap shrink-0">
-                        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#0d3b36] border border-emerald-400/35 text-xs font-semibold text-emerald-200 shadow-sm">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                            <span id="header-sync-text">Google Sheets Live</span>
-                        </span>
-                        <span id="header-period-badge" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#163861] border border-sky-300/25 text-xs font-semibold text-slate-100 shadow-sm">
-                            Período: -
-                        </span>
-                        <span id="header-offices-badge" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#273c56] border border-slate-400/30 text-xs font-bold uppercase tracking-wider text-slate-100 shadow-sm">
-                            0 SUCURSALES
-                        </span>
+                    <!-- 5 Tarjetas de Resumen Zonal y Total País -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+                        <div id="hdr-card-total-pais" class="exec-stat-card p-4 text-center transition-all">
+                            <span id="hdr-label-total-pais" class="block text-xs sm:text-sm font-medium text-slate-300">NPS Total País</span>
+                            <span id="hdr-nps-total-pais" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-white leading-none">0.0%</span>
+                            <span id="hdr-sub-total-pais" class="block text-[11px] font-semibold text-sky-300 mt-1.5 tabular-nums">Meta: 46.0%</span>
+                        </div>
+
+                        <div id="hdr-card-norte" class="exec-stat-card p-4 text-center transition-all">
+                            <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Norte</span>
+                            <span id="hdr-nps-norte" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-emerald-400 leading-none">0.0%</span>
+                            <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">NORTE</span>
+                        </div>
+
+                        <div id="hdr-card-centro" class="exec-stat-card p-4 text-center transition-all">
+                            <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Centro</span>
+                            <span id="hdr-nps-centro" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-sky-300 leading-none">0.0%</span>
+                            <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">CENTRO</span>
+                        </div>
+
+                        <div id="hdr-card-santiago" class="exec-stat-card p-4 text-center transition-all">
+                            <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Santiago</span>
+                            <span id="hdr-nps-santiago" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-sky-300 leading-none">0.0%</span>
+                            <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">SANTIAGO</span>
+                        </div>
+
+                        <div id="hdr-card-sur" class="col-span-2 sm:col-span-1 exec-stat-card p-4 text-center transition-all">
+                            <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Sur</span>
+                            <span id="hdr-nps-sur" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-sky-300 leading-none">0.0%</span>
+                            <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">SUR</span>
+                        </div>
                     </div>
                 </div>
+            </section>
 
-                <!-- 5 Tarjetas de Resumen Zonal y Total País Estilo Oscuro de Referencia -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-                    <div id="hdr-card-total-pais" class="exec-stat-card p-4 text-center transition-all">
-                        <span id="hdr-label-total-pais" class="block text-xs sm:text-sm font-medium text-slate-300">NPS Total País</span>
-                        <span id="hdr-nps-total-pais" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-white leading-none">0.0%</span>
-                        <span id="hdr-sub-total-pais" class="block text-[11px] font-semibold text-sky-300 mt-1.5 tabular-nums">Meta: 46.0%</span>
-                    </div>
-
-                    <div id="hdr-card-norte" class="exec-stat-card p-4 text-center transition-all">
-                        <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Norte</span>
-                        <span id="hdr-nps-norte" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-emerald-400 leading-none">0.0%</span>
-                        <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">NORTE</span>
-                    </div>
-
-                    <div id="hdr-card-centro" class="exec-stat-card p-4 text-center transition-all">
-                        <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Centro</span>
-                        <span id="hdr-nps-centro" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-sky-300 leading-none">0.0%</span>
-                        <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">CENTRO</span>
-                    </div>
-
-                    <div id="hdr-card-santiago" class="exec-stat-card p-4 text-center transition-all">
-                        <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Santiago</span>
-                        <span id="hdr-nps-santiago" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-sky-300 leading-none">0.0%</span>
-                        <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">SANTIAGO</span>
-                    </div>
-
-                    <div id="hdr-card-sur" class="col-span-2 sm:col-span-1 exec-stat-card p-4 text-center transition-all">
-                        <span class="block text-xs sm:text-sm font-medium text-slate-300">NPS Zona Sur</span>
-                        <span id="hdr-nps-sur" class="block text-2xl sm:text-[28px] font-extrabold mt-1.5 tabular-nums text-sky-300 leading-none">0.0%</span>
-                        <span class="block text-[11px] font-semibold text-slate-300/85 mt-1.5 tabular-nums">SUR</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- BARRA DE FILTROS INTERACTIVOS (ZONA, OFICINA, MES, AÑO) -->
-        <section class="card-surface p-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-                <div>
-                    <label for="filter-zona" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Zona
-                    </label>
-                    <select id="filter-zona" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
-                        <option value="ALL">Todas las Zonas</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="filter-oficina" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Oficina / Sucursal
-                    </label>
-                    <select id="filter-oficina" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
-                        <option value="ALL">Todas las Oficinas</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="filter-mes" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Mes (Fecha_Interacción)
-                    </label>
-                    <select id="filter-mes" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
-                        <option value="ALL">Todos los Meses</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="filter-anio" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Año (Fecha_Interacción)
-                    </label>
-                    <select id="filter-anio" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
-                        <option value="ALL">Todos los Años</option>
-                    </select>
-                </div>
-
-                <div>
-                    <button id="btn-clear-filters" type="button" class="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm px-4 py-2 border border-slate-300 transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                        <span>Limpiar Filtros</span>
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- 2. TARJETAS KPI -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-stretch">
-            <!-- KPI 1: NPS Atención -->
-            <article id="kpi1-card" class="card-surface p-4 border-t-4 border-t-[#08203e] flex flex-col justify-between">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-[#08203e]">NPS Atención</span>
-                    <span id="kpi1-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Meta 46%</span>
-                </div>
-                <div class="my-2">
-                    <span id="kpi1-value" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0.0%</span>
-                </div>
-                <p id="kpi1-sub" class="text-[11px] text-slate-500">Cumplimiento vs meta 46%: 0.0%</p>
-            </article>
-
-            <!-- KPI 2: Encuestas -->
-            <article class="card-surface p-4 border-t-4 border-t-slate-700 flex flex-col justify-between">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Encuestas</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-[#08203e] border border-sky-200">TTP</span>
-                </div>
-                <div class="my-2">
-                    <span id="kpi2-value" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</span>
-                </div>
-                <p id="kpi2-sub" class="text-[11px] text-slate-500">Total encuestas TTP evaluadas</p>
-            </article>
-
-            <!-- KPI 3: Promotores -->
-            <article class="card-surface p-4 border-t-4 border-t-emerald-500 flex flex-col justify-between">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Promotores</span>
-                    <span id="kpi3-pct-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">0.0%</span>
-                </div>
-                <div class="my-2">
-                    <span id="kpi3-value" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums">0</span>
-                </div>
-                <p class="text-[11px] text-slate-500">Promotores TTP</p>
-            </article>
-
-            <!-- KPI 4: Pasivos -->
-            <article class="card-surface p-4 border-t-4 border-t-amber-500 flex flex-col justify-between">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Pasivos</span>
-                    <span id="kpi4-pct-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">0.0%</span>
-                </div>
-                <div class="my-2">
-                    <span id="kpi4-value" class="text-2xl sm:text-3xl font-extrabold text-amber-600 tabular-nums">0</span>
-                </div>
-                <p class="text-[11px] text-slate-500">Pasivos TTP</p>
-            </article>
-
-            <!-- KPI 5: Detractores -->
-            <article class="card-surface p-4 border-t-4 border-t-rose-500 flex flex-col justify-between">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-rose-700">Detractores</span>
-                    <span id="kpi5-pct-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">0.0%</span>
-                </div>
-                <div class="my-2">
-                    <span id="kpi5-value" class="text-2xl sm:text-3xl font-extrabold text-rose-600 tabular-nums">0</span>
-                </div>
-                <p class="text-[11px] text-slate-500">Detractores TTP</p>
-            </article>
-        </section>
-
-        <!-- 3. DISTRIBUCIÓN DE SATISFACCIÓN -->
-        <section class="card-surface p-5">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-                <div>
-                    <h2 class="text-base font-bold text-[#08203e]">Distribución de Satisfacción</h2>
-                    <p class="text-xs text-slate-500">Proporción y volumen de encuestas TTP según clasificación NPS</p>
-                </div>
-                <span id="dist-total-label" class="text-xs font-bold text-[#08203e] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full self-start sm:self-auto tabular-nums">
-                    Total: 0 encuestas
-                </span>
-            </div>
-
-            <div class="space-y-4">
-                <div>
-                    <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
-                        <span class="font-bold text-emerald-800 flex items-center gap-2.5">
-                            <video data-loop-video src="https://cdn-icons-mp4.flaticon.com/512/11175/11175729.mp4" autoplay loop muted playsinline class="w-7 h-7 rounded-lg object-cover bg-emerald-50 border border-emerald-200 shrink-0"></video>
-                            <span>Promotor</span>
-                        </span>
-                        <span class="font-bold text-slate-800 tabular-nums">
-                            <span id="dist-prom-count">0</span> encuestas (<span id="dist-prom-pct" class="text-emerald-700">0.0%</span>)
-                        </span>
-                    </div>
-                    <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div id="dist-prom-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
-                    </div>
-                </div>
-
-                <div>
-                    <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
-                        <span class="font-bold text-amber-800 flex items-center gap-2.5">
-                            <video data-loop-video src="https://cdn-icons-mp4.flaticon.com/512/11175/11175745.mp4" autoplay loop muted playsinline class="w-7 h-7 rounded-lg object-cover bg-amber-50 border border-amber-200 shrink-0"></video>
-                            <span>Pasivo</span>
-                        </span>
-                        <span class="font-bold text-slate-800 tabular-nums">
-                            <span id="dist-pas-count">0</span> encuestas (<span id="dist-pas-pct" class="text-amber-700">0.0%</span>)
-                        </span>
-                    </div>
-                    <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div id="dist-pas-bar" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div>
-                    </div>
-                </div>
-
-                <div>
-                    <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
-                        <span class="font-bold text-rose-800 flex items-center gap-2.5">
-                            <video data-loop-video src="https://cdn-icons-mp4.flaticon.com/512/11175/11175751.mp4" autoplay loop muted playsinline class="w-7 h-7 rounded-lg object-cover bg-rose-50 border border-rose-200 shrink-0"></video>
-                            <span>Detractor</span>
-                        </span>
-                        <span class="font-bold text-slate-800 tabular-nums">
-                            <span id="dist-det-count">0</span> encuestas (<span id="dist-det-pct" class="text-rose-700">0.0%</span>)
-                        </span>
-                    </div>
-                    <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div id="dist-det-bar" class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 4. TABLA POR OFICINA ("NPS por Sucursal" - AFECTADA POR ZONA, MES Y AÑO) -->
-        <section id="section-nps-sucursal" class="card-surface p-5 space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                    <h2 class="text-base font-bold text-[#08203e]">NPS por Sucursal</h2>
-                    <p id="sucursal-filter-subtitle" class="text-xs text-slate-500">Todas las sucursales • Filtrada por Zona, Mes y Año • Haz clic en cualquier fila para destacarla</p>
-                </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    <input type="text" id="sucursal-search-input" placeholder="Buscar sucursal..." class="rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
-                    <button id="btn-export-sucursal-png" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition">
-                        <span>PNG Tabla</span>
-                    </button>
-                </div>
-            </div>
-
-            <div class="rounded-xl border border-slate-200 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table id="table-nps-sucursal" class="dash-table w-full border-collapse">
-                        <thead class="sticky top-0 z-10">
-                            <tr class="bg-[#08203e] text-white text-xs font-semibold">
-                                <th class="py-3 px-3 text-center">Oficina / Sucursal</th>
-                                <th class="py-3 px-3 text-center">Zona</th>
-                                <th class="py-3 px-3 text-center">Promotores TTP</th>
-                                <th class="py-3 px-3 text-center">Pasivos TTP</th>
-                                <th class="py-3 px-3 text-center">Detractores TTP</th>
-                                <th class="py-3 px-3 text-center">NPS Atención</th>
-                                <th class="py-3 px-3 text-center">% Cumplimiento (Meta 46%)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="nps-sucursal-tbody" class="text-xs"></tbody>
-                        <tfoot id="nps-sucursal-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs text-slate-900"></tfoot>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- 5. COMENTARIOS PROMOTORES Y DETRACTORES (TOP 5 DINÁMICO DESDE BD_NPS_ISN) -->
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="card-surface p-5 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between gap-2 mb-1">
-                        <h2 class="text-base font-bold text-[#08203e] flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                            Comentarios Promotores (Top 5)
-                        </h2>
-                        <span id="prom-comments-total-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
-                            0 comentarios
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mb-4">Principales motivos en encuestas TTP promotoras</p>
-                    <div id="prom-topics-container" class="space-y-3.5"></div>
-                </div>
-            </div>
-
-            <div class="card-surface p-5 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between gap-2 mb-1">
-                        <h2 class="text-base font-bold text-[#08203e] flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                            Comentarios Detractores (Top 5)
-                        </h2>
-                        <span id="det-comments-total-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
-                            0 comentarios
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mb-4">Principales motivos en encuestas TTP detractoras</p>
-                    <div id="det-topics-container" class="space-y-3.5"></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 6. ASISTENTES COMERCIALES (BD_NPS_ISN - TTP) + TOP 5 PROMOTORES Y DETRACTORES -->
-        <section id="section-asistentes" class="card-surface p-5 space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                    <h2 class="text-base font-bold text-[#08203e]">Asistentes Comerciales</h2>
-                    <p class="text-xs text-slate-500">Detalle individual por Asistente/Ejecutivo desde BD_NPS_ISN (TTP) • % NPS = (Promotores - Detractores) / Total Encuestas (Meta 46%)</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
-                        <label for="asistentes-sort-select" class="text-[11px] font-semibold text-slate-500">Orden:</label>
-                        <select id="asistentes-sort-select" class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
-                            <option value="promotores">Promotores (Mayor a menor)</option>
-                            <option value="detractores">Detractores (Mayor a menor)</option>
-                            <option value="pasivos">Pasivos (Mayor a menor)</option>
-                            <option value="total">Total Encuestas</option>
-                            <option value="npsPct">% NPS (Mayor a menor)</option>
-                            <option value="nombre">Nombre (A-Z)</option>
+            <!-- BARRA DE FILTROS INTERACTIVOS (ZONA, OFICINA, MES, AÑO) -->
+            <section class="card-surface p-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div>
+                        <label for="filter-zona" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Zona
+                        </label>
+                        <select id="filter-zona" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                            <option value="ALL">Todas las Zonas</option>
                         </select>
                     </div>
-                    <input type="text" id="asistentes-search-input" placeholder="Buscar asistente..." class="rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
-                    <button id="btn-export-asistentes-png" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition">
-                        <span>PNG Tabla</span>
+
+                    <div>
+                        <label for="filter-oficina" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Oficina / Sucursal
+                        </label>
+                        <select id="filter-oficina" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                            <option value="ALL">Todas las Oficinas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="filter-mes" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Mes (Fecha_Interacción)
+                        </label>
+                        <select id="filter-mes" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                            <option value="ALL">Todos los Meses</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="filter-anio" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Año (Fecha_Interacción)
+                        </label>
+                        <select id="filter-anio" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                            <option value="ALL">Todos los Años</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <button id="btn-clear-filters" type="button" class="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm px-4 py-2 border border-slate-300 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                            <span>Limpiar Filtros</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. TARJETAS KPI -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-stretch">
+                <!-- KPI 1: NPS Atención -->
+                <article id="kpi1-card" class="card-surface p-4 border-t-4 border-t-[#08203e] flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-[#08203e]">NPS Atención</span>
+                        <span id="kpi1-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Meta 46%</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="kpi1-value" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0.0%</span>
+                    </div>
+                    <p id="kpi1-sub" class="text-[11px] text-slate-500">Cumplimiento vs meta 46%: 0.0%</p>
+                </article>
+
+                <!-- KPI 2: Encuestas -->
+                <article class="card-surface p-4 border-t-4 border-t-slate-700 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Encuestas</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-[#08203e] border border-sky-200">TTP</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="kpi2-value" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0</span>
+                    </div>
+                    <p id="kpi2-sub" class="text-[11px] text-slate-500">Total encuestas TTP evaluadas</p>
+                </article>
+
+                <!-- KPI 3: Promotores -->
+                <article class="card-surface p-4 border-t-4 border-t-emerald-500 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Promotores</span>
+                        <span id="kpi3-pct-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">0.0%</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="kpi3-value" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums">0</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500">Promotores TTP</p>
+                </article>
+
+                <!-- KPI 4: Pasivos -->
+                <article class="card-surface p-4 border-t-4 border-t-amber-500 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Pasivos</span>
+                        <span id="kpi4-pct-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">0.0%</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="kpi4-value" class="text-2xl sm:text-3xl font-extrabold text-amber-600 tabular-nums">0</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500">Pasivos TTP</p>
+                </article>
+
+                <!-- KPI 5: Detractores -->
+                <article class="card-surface p-4 border-t-4 border-t-rose-500 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-rose-700">Detractores</span>
+                        <span id="kpi5-pct-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">0.0%</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="kpi5-value" class="text-2xl sm:text-3xl font-extrabold text-rose-600 tabular-nums">0</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500">Detractores TTP</p>
+                </article>
+            </section>
+
+            <!-- 3. DISTRIBUCIÓN DE SATISFACCIÓN -->
+            <section class="card-surface p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-[#08203e]">Distribución de Satisfacción</h2>
+                        <p class="text-xs text-slate-500">Proporción y volumen de encuestas TTP según clasificación NPS</p>
+                    </div>
+                    <span id="dist-total-label" class="text-xs font-bold text-[#08203e] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full self-start sm:self-auto tabular-nums">
+                        Total: 0 encuestas
+                    </span>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
+                            <span class="font-bold text-emerald-800 flex items-center gap-2.5">
+                                <video data-loop-video src="https://cdn-icons-mp4.flaticon.com/512/11175/11175729.mp4" autoplay loop muted playsinline class="w-7 h-7 rounded-lg object-cover bg-emerald-50 border border-emerald-200 shrink-0"></video>
+                                <span>Promotor</span>
+                            </span>
+                            <span class="font-bold text-slate-800 tabular-nums">
+                                <span id="dist-prom-count">0</span> encuestas (<span id="dist-prom-pct" class="text-emerald-700">0.0%</span>)
+                            </span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="dist-prom-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
+                            <span class="font-bold text-amber-800 flex items-center gap-2.5">
+                                <video data-loop-video src="https://cdn-icons-mp4.flaticon.com/512/11175/11175745.mp4" autoplay loop muted playsinline class="w-7 h-7 rounded-lg object-cover bg-amber-50 border border-amber-200 shrink-0"></video>
+                                <span>Pasivo</span>
+                            </span>
+                            <span class="font-bold text-slate-800 tabular-nums">
+                                <span id="dist-pas-count">0</span> encuestas (<span id="dist-pas-pct" class="text-amber-700">0.0%</span>)
+                            </span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="dist-pas-bar" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
+                            <span class="font-bold text-rose-800 flex items-center gap-2.5">
+                                <video data-loop-video src="https://cdn-icons-mp4.flaticon.com/512/11175/11175751.mp4" autoplay loop muted playsinline class="w-7 h-7 rounded-lg object-cover bg-rose-50 border border-rose-200 shrink-0"></video>
+                                <span>Detractor</span>
+                            </span>
+                            <span class="font-bold text-slate-800 tabular-nums">
+                                <span id="dist-det-count">0</span> encuestas (<span id="dist-det-pct" class="text-rose-700">0.0%</span>)
+                            </span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="dist-det-bar" class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. TABLA POR OFICINA ("NPS por Sucursal" - AFECTADA POR ZONA, MES Y AÑO) -->
+            <section id="section-nps-sucursal" class="card-surface p-5 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-[#08203e]">NPS por Sucursal</h2>
+                        <p id="sucursal-filter-subtitle" class="text-xs text-slate-500">Todas las sucursales • Filtrada por Zona, Mes y Año • Haz clic en cualquier fila para destacarla</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="text" id="sucursal-search-input" placeholder="Buscar sucursal..." class="rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                        <button id="btn-export-sucursal-png" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition">
+                            <span>PNG Tabla</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table id="table-nps-sucursal" class="dash-table w-full border-collapse">
+                            <thead class="sticky top-0 z-10">
+                                <tr class="bg-[#08203e] text-white text-xs font-semibold">
+                                    <th class="py-3 px-3 text-center">Oficina / Sucursal</th>
+                                    <th class="py-3 px-3 text-center">Zona</th>
+                                    <th class="py-3 px-3 text-center">Promotores TTP</th>
+                                    <th class="py-3 px-3 text-center">Pasivos TTP</th>
+                                    <th class="py-3 px-3 text-center">Detractores TTP</th>
+                                    <th class="py-3 px-3 text-center">NPS Atención</th>
+                                    <th class="py-3 px-3 text-center">% Cumplimiento (Meta 46%)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="nps-sucursal-tbody" class="text-xs"></tbody>
+                            <tfoot id="nps-sucursal-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs text-slate-900"></tfoot>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. COMENTARIOS PROMOTORES Y DETRACTORES (TOP 5 DINÁMICO DESDE BD_NPS_ISN) -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="card-surface p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <h2 class="text-base font-bold text-[#08203e] flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                Comentarios Promotores (Top 5)
+                            </h2>
+                            <span id="prom-comments-total-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                                0 comentarios
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4">Principales motivos en encuestas TTP promotoras</p>
+                        <div id="prom-topics-container" class="space-y-3.5"></div>
+                    </div>
+                </div>
+
+                <div class="card-surface p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <h2 class="text-base font-bold text-[#08203e] flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                Comentarios Detractores (Top 5)
+                            </h2>
+                            <span id="det-comments-total-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
+                                0 comentarios
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4">Principales motivos en encuestas TTP detractoras</p>
+                        <div id="det-topics-container" class="space-y-3.5"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. ASISTENTES COMERCIALES (BD_NPS_ISN - TTP) + TOP 5 PROMOTORES Y DETRACTORES -->
+            <section id="section-asistentes" class="card-surface p-5 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-[#08203e]">Asistentes Comerciales</h2>
+                        <p class="text-xs text-slate-500">Detalle individual por Asistente/Ejecutivo desde BD_NPS_ISN (TTP) • % NPS = (Promotores - Detractores) / Total Encuestas (Meta 46%)</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
+                            <label for="asistentes-sort-select" class="text-[11px] font-semibold text-slate-500">Orden:</label>
+                            <select id="asistentes-sort-select" class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+                                <option value="promotores">Promotores (Mayor a menor)</option>
+                                <option value="detractores">Detractores (Mayor a menor)</option>
+                                <option value="pasivos">Pasivos (Mayor a menor)</option>
+                                <option value="total">Total Encuestas</option>
+                                <option value="npsPct">% NPS (Mayor a menor)</option>
+                                <option value="nombre">Nombre (A-Z)</option>
+                            </select>
+                        </div>
+                        <input type="text" id="asistentes-search-input" placeholder="Buscar asistente..." class="rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                        <button id="btn-export-asistentes-png" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition">
+                            <span>PNG Tabla</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table id="table-asistentes" class="dash-table w-full border-collapse">
+                            <thead>
+                                <tr class="bg-[#08203e] text-white text-xs font-semibold">
+                                    <th class="py-2.5 px-3 text-left">Asistente / Ejecutivo</th>
+                                    <th class="py-2.5 px-3 text-center">Oficina</th>
+                                    <th class="py-2.5 px-3 text-center">Promotores</th>
+                                    <th class="py-2.5 px-3 text-center">Pasivos</th>
+                                    <th class="py-2.5 px-3 text-center">Detractores</th>
+                                    <th class="py-2.5 px-3 text-center">Total Encuestas</th>
+                                    <th class="py-2.5 px-3 text-center">% NPS (Meta 46%)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="asistentes-tbody" class="text-xs"></tbody>
+                            <tfoot id="asistentes-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs text-slate-900"></tfoot>
+                        </table>
+                    </div>
+
+                    <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+                        <div id="asistentes-pagination-info">Mostrando 0 - 0 de 0 asistentes</div>
+                        <div class="flex items-center gap-1.5" id="asistentes-pagination-controls"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TOP 5 ASISTENTES PROMOTORES Y TOP 5 ASISTENTES DETRACTORES -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="card-surface p-5">
+                    <h2 class="text-sm sm:text-base font-bold text-[#08203e] mb-3 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                        Asistentes Comerciales Mayor Número de Promotores (Top 5)
+                    </h2>
+                    <div id="top5-asistentes-promotores" class="divide-y divide-slate-200"></div>
+                </div>
+
+                <div class="card-surface p-5">
+                    <h2 class="text-sm sm:text-base font-bold text-[#08203e] mb-3 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                        Asistentes Comerciales Mayor Número de Detractores (Top 5)
+                    </h2>
+                    <div id="top5-asistentes-detractores" class="divide-y divide-slate-200"></div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- =====================================================================
+             PESTAÑA 2: EVOLUTIVO MENSUAL
+             ===================================================================== -->
+        <div id="tab-panel-evolutivo" class="hidden space-y-6">
+
+            <!-- 1. ENCABEZADO EJECUTIVO EVOLUTIVO MENSUAL (RESULTADO POR MES + PROMEDIO DE TODOS LOS MESES) -->
+            <section class="exec-hero text-white p-5 sm:p-7">
+                <div class="flex flex-col gap-5">
+                    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                                Evolutivo Mensual • NPS Atención
+                            </h1>
+                            <p id="evo-header-context" class="text-sm sm:text-base text-slate-300 font-medium">
+                                Zona: TODAS • Sucursal: TODAS • Meta: 46.0%
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap shrink-0">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#0d3b36] border border-emerald-400/35 text-xs font-semibold text-emerald-200 shadow-sm">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                <span>Interacción: TTP</span>
+                            </span>
+                            <span class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#163861] border border-sky-300/25 text-xs font-bold text-slate-100 shadow-sm">
+                                Meta NPS: 46.0%
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Cuadro Promedio de Todos los Meses + Tarjetas Mensuales (Afectados por todos los filtros) -->
+                    <div id="evo-header-months-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                        <!-- Renderizado dinámicamente -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. BARRA DE FILTROS EVOLUTIVO MENSUAL (ZONA, SUCURSAL) -->
+            <section class="card-surface p-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div>
+                        <label for="evo-filter-zona" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Zona
+                        </label>
+                        <select id="evo-filter-zona" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                            <option value="ALL">Todas las Zonas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="evo-filter-sucursal" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Sucursal
+                        </label>
+                        <select id="evo-filter-sucursal" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-xs sm:text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                            <option value="ALL">Todas las Sucursales</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <button id="btn-evo-clear-filters" type="button" class="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm px-4 py-2 border border-slate-300 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                            <span>Limpiar Filtros</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. BLOQUE POR ZONA (NO AFECTADO POR NINGÚN FILTRO) -->
+            <section id="section-evo-zona" class="card-surface p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-[#08203e]">Evolutivo Mensual por Zona</h2>
+                        <p class="text-xs text-slate-500">NPS Atención mensual y promedio • Vista general sin filtro • Haz clic en una fila para filtrar el gráfico</p>
+                    </div>
+                    <button id="btn-export-evo-zona-png" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition self-start sm:self-auto">
+                        <span>PNG Zona</span>
                     </button>
                 </div>
-            </div>
 
-            <div class="rounded-xl border border-slate-200 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table id="table-asistentes" class="dash-table w-full border-collapse">
-                        <thead>
-                            <tr class="bg-[#08203e] text-white text-xs font-semibold">
-                                <th class="py-2.5 px-3 text-left">Asistente / Ejecutivo</th>
-                                <th class="py-2.5 px-3 text-center">Oficina</th>
-                                <th class="py-2.5 px-3 text-center">Promotores</th>
-                                <th class="py-2.5 px-3 text-center">Pasivos</th>
-                                <th class="py-2.5 px-3 text-center">Detractores</th>
-                                <th class="py-2.5 px-3 text-center">Total Encuestas</th>
-                                <th class="py-2.5 px-3 text-center">% NPS (Meta 46%)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="asistentes-tbody" class="text-xs"></tbody>
-                        <tfoot id="asistentes-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs text-slate-900"></tfoot>
-                    </table>
+                <!-- Tabla por Zona -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table id="table-evo-zona" class="dash-table w-full border-collapse">
+                            <thead id="evo-zona-thead"></thead>
+                            <tbody id="evo-zona-tbody" class="text-xs"></tbody>
+                            <tfoot id="evo-zona-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs text-slate-900"></tfoot>
+                        </table>
+                    </div>
                 </div>
 
-                <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
-                    <div id="asistentes-pagination-info">Mostrando 0 - 0 de 0 asistentes</div>
-                    <div class="flex items-center gap-1.5" id="asistentes-pagination-controls"></div>
+                <!-- Gráfico de Línea por Zona (Meta 46%) -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span id="chart-evo-zona-title" class="text-xs font-bold text-[#08203e]">Tendencia Mensual NPS Atención por Zona (Meta: 46.0%)</span>
+                        <span class="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">Línea Roja Punteada: Meta 46%</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="chart-evo-zona"></canvas>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <!-- TOP 5 ASISTENTES PROMOTORES Y TOP 5 ASISTENTES DETRACTORES -->
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="card-surface p-5">
-                <h2 class="text-sm sm:text-base font-bold text-[#08203e] mb-3 flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                    Asistentes Comerciales Mayor Número de Promotores (Top 5)
-                </h2>
-                <div id="top5-asistentes-promotores" class="divide-y divide-slate-200"></div>
-            </div>
+            <!-- 4. BLOQUE POR SUCURSAL (SOLO AFECTADO POR FILTRO ZONA) -->
+            <section id="section-evo-sucursal" class="card-surface p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-[#08203e]">Evolutivo Mensual por Sucursal</h2>
+                        <p id="evo-sucursal-subtitle" class="text-xs text-slate-500">NPS Atención mensual y promedio • Afectado únicamente por el filtro <strong class="text-slate-700">Zona</strong> • Haz clic en una fila para filtrar el gráfico</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="text" id="evo-sucursal-search" placeholder="Buscar sucursal..." class="rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                        <button id="btn-export-evo-sucursal-png" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition">
+                            <span>PNG Sucursal</span>
+                        </button>
+                    </div>
+                </div>
 
-            <div class="card-surface p-5">
-                <h2 class="text-sm sm:text-base font-bold text-[#08203e] mb-3 flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                    Asistentes Comerciales Mayor Número de Detractores (Top 5)
-                </h2>
-                <div id="top5-asistentes-detractores" class="divide-y divide-slate-200"></div>
-            </div>
-        </section>
+                <!-- Tabla por Sucursal (sin límite de altura para mostrar todas las sucursales) -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table id="table-evo-sucursal" class="dash-table w-full border-collapse">
+                            <thead id="evo-sucursal-thead" class="sticky top-0 z-10"></thead>
+                            <tbody id="evo-sucursal-tbody" class="text-xs"></tbody>
+                            <tfoot id="evo-sucursal-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs text-slate-900"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Línea por Sucursal (Meta 46%) -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span id="chart-evo-sucursal-title" class="text-xs font-bold text-[#08203e]">Tendencia Mensual NPS Atención por Sucursal (Meta: 46.0%)</span>
+                        <span class="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">Línea Roja Punteada: Meta 46%</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="chart-evo-sucursal"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. BLOQUE POR ASISTENTE COMERCIAL (AFECTADO POR FILTRO ZONA Y SUCURSAL) -->
+            <section id="section-evo-asistente" class="card-surface p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-[#08203e]">Evolutivo Mensual por Asistente Comercial</h2>
+                        <p class="text-xs text-slate-500">NPS Atención mensual y promedio • Afectado por los filtros <strong class="text-slate-700">Zona y Sucursal</strong> • Haz clic en una fila para filtrar el gráfico</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="text" id="evo-asistente-search" placeholder="Buscar asistente..." class="rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#08203e]">
+                        <button id="btn-export-evo-asistente-png" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#08203e] hover:bg-[#133863] text-white transition">
+                            <span>PNG Asistente</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabla por Asistente Comercial -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto max-h-[460px]">
+                        <table id="table-evo-asistente" class="dash-table w-full border-collapse">
+                            <thead id="evo-asistente-thead" class="sticky top-0 z-10"></thead>
+                            <tbody id="evo-asistente-tbody" class="text-xs"></tbody>
+                            <tfoot id="evo-asistente-tfoot" class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs text-slate-900"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Línea por Asistente Comercial (Meta 46%) -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span id="chart-evo-asistente-title" class="text-xs font-bold text-[#08203e]">Tendencia Mensual NPS Atención por Asistente Comercial (Meta: 46.0%)</span>
+                        <span class="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">Línea Roja Punteada: Meta 46%</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="chart-evo-asistente"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </div>
 
         <footer class="text-center text-xs text-slate-400 pt-1 pb-3">
             Experiencia Clientes • Fuente: <span id="footer-file-name">-</span>
@@ -625,6 +838,7 @@
            ESTADO GLOBAL DE LA APLICACIÓN
            ========================================================================= */
         const AppState = {
+            activeTab: 'resumen', // 'resumen' | 'evolutivo'
             hasData: false,
             sourceLabel: '',
             periodoTexto: '',
@@ -640,9 +854,23 @@
                 asistenteSearch: '',
                 asistenteSort: 'promotores'
             },
+            evoFilters: {
+                zona: 'ALL',
+                sucursal: 'ALL',
+                sucursalSearch: '',
+                asistenteSearch: ''
+            },
             selectedRowKeys: {
                 sucursal: null,
-                asistente: null
+                asistente: null,
+                evoZona: null,
+                evoSucursal: null,
+                evoAsistente: null
+            },
+            charts: {
+                evoZona: null,
+                evoSucursal: null,
+                evoAsistente: null
             },
             asistentesPage: 1,
             asistentesPageSize: 15
@@ -656,7 +884,7 @@
                 .trim()
                 .toLowerCase()
                 .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[̀-ͯ]/g, '')
                 .replace(/\s+/g, ' ');
         }
 
@@ -666,6 +894,11 @@
                 .replace(/^banco\s*-\s*/i, '')
                 .replace(/\s+/g, ' ')
                 .trim();
+        }
+
+        function isInvalidAsistente(rawName) {
+            const normName = normalizeText(rawName);
+            return !rawName || ['(en blanco)', 'en blanco', 'nan', 'null', '-', 'sin ejecutivo', 'sin asistente'].includes(normName);
         }
 
         function formatInt(val) {
@@ -694,7 +927,7 @@
                 return 0;
             }
 
-            str = str.replace(/[$%\s\u00a0]/g, '');
+            str = str.replace(/[$%\s ]/g, '');
             if (!str) return 0;
 
             const hasComma = str.includes(',');
@@ -741,7 +974,7 @@
         }
 
         function parseFechaInteraccion(val) {
-            if (val === null || val === undefined || val === '') return { mes: '', anio: '', periodo: '' };
+            if (val === null || val === undefined || val === '') return { mes: '', anio: '', periodo: '', sortKey: '' };
 
             let day = 0, month = 0, year = 0;
 
@@ -779,7 +1012,7 @@
             }
 
             if (month < 1 || month > 12 || year < 2000 || year > 2100) {
-                return { mes: '', anio: '', periodo: '' };
+                return { mes: '', anio: '', periodo: '', sortKey: '' };
             }
 
             const mesStr = String(month).padStart(2, '0');
@@ -788,8 +1021,20 @@
                 mes: mesStr,
                 anio: anioStr,
                 periodo: `${mesStr}-${anioStr}`,
+                sortKey: `${anioStr}-${mesStr}`,
                 day
             };
+        }
+
+        function formatPeriodShortLabel(sortKey) {
+            if (!sortKey || !sortKey.includes('-')) return sortKey;
+            const [y, m] = sortKey.split('-');
+            const shortMonths = {
+                '01': 'Ene', '02': 'Feb', '03': 'Mar', '04': 'Abr',
+                '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Ago',
+                '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dic'
+            };
+            return `${shortMonths[m] || m} ${y}`;
         }
 
         // Semáforo condicional Verde (>= 46%), Amarillo (35% a < 46%), Rojo (< 35%)
@@ -860,15 +1105,17 @@
             });
         }
 
-        function bindRowHighlighting(tableId, stateKey) {
+        function bindRowHighlighting(tableId, stateKey, onSelectionChange = null) {
             const table = document.getElementById(tableId);
-            if (!table || table.dataset.highlightBound) return;
+            if (!table) return;
+            table._onSelectionChange = onSelectionChange;
+            if (table.dataset.highlightBound) return;
             table.dataset.highlightBound = '1';
 
             table.addEventListener('click', (e) => {
                 const tr = e.target.closest('tbody tr');
-                if (!tr) return;
-                const rowKey = tr.dataset.rowKey || tr.textContent.trim();
+                if (!tr || !tr.dataset.rowKey) return;
+                const rowKey = tr.dataset.rowKey;
                 const alreadySelected = tr.classList.contains('row-selected');
 
                 table.querySelectorAll('tbody tr.row-selected').forEach(row => {
@@ -881,7 +1128,36 @@
                     tr.classList.add('row-selected');
                     AppState.selectedRowKeys[stateKey] = rowKey;
                 }
+
+                if (typeof table._onSelectionChange === 'function') {
+                    table._onSelectionChange(AppState.selectedRowKeys[stateKey]);
+                }
             });
+        }
+
+        function switchTab(tabName) {
+            AppState.activeTab = tabName;
+            const btnResumen = document.getElementById('tab-btn-resumen');
+            const btnEvolutivo = document.getElementById('tab-btn-evolutivo');
+            const panelResumen = document.getElementById('tab-panel-resumen');
+            const panelEvolutivo = document.getElementById('tab-panel-evolutivo');
+
+            const activeCls = 'tab-nav-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#08203e] text-white shadow-sm transition-all';
+            const inactiveCls = 'tab-nav-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all';
+
+            if (tabName === 'evolutivo') {
+                btnEvolutivo.className = activeCls;
+                btnResumen.className = inactiveCls;
+                panelResumen.classList.add('hidden');
+                panelEvolutivo.classList.remove('hidden');
+                renderEvolutivoTab();
+            } else {
+                btnResumen.className = activeCls;
+                btnEvolutivo.className = inactiveCls;
+                panelEvolutivo.classList.add('hidden');
+                panelResumen.classList.remove('hidden');
+                renderAll();
+            }
         }
 
         /* =========================================================================
@@ -1249,7 +1525,7 @@
                 const canalRaw = String(row[idxCanal] ?? '').trim().replace(/\s+/g, ' ');
                 const asistenteRaw = String(row[idxAsistente] ?? '').trim().replace(/\s+/g, ' ');
                 const comentarioRaw = String(row[idxComentarios] ?? '').trim().replace(/\s+/g, ' ');
-                const fechaInfo = idxFecha !== -1 ? parseFechaInteraccion(row[idxFecha]) : { mes: '', anio: '', periodo: '' };
+                const fechaInfo = idxFecha !== -1 ? parseFechaInteraccion(row[idxFecha]) : { mes: '', anio: '', periodo: '', sortKey: '' };
 
                 let prom = parseNumberFlexible(row[idxProm]);
                 let pas = parseNumberFlexible(row[idxPas]);
@@ -1272,10 +1548,12 @@
                     canal: canalRaw || 'SIN OFICINA',
                     canalKey: cleanOfficeKey(canalRaw),
                     asistente: asistenteRaw,
+                    asistenteKey: normalizeText(asistenteRaw),
                     comentario: comentarioRaw,
                     mes: fechaInfo.mes,
                     anio: fechaInfo.anio,
                     periodo: fechaInfo.periodo,
+                    sortKey: fechaInfo.sortKey,
                     promotor: prom > 0 ? 1 : 0,
                     pasivo: pas > 0 ? 1 : 0,
                     detractor: det > 0 ? 1 : 0
@@ -1344,7 +1622,13 @@
             document.getElementById('header-period-badge').textContent = segParsed.periodoTexto || 'Período: Sin dato (B1:E1)';
 
             populateFilters();
-            renderAll();
+            populateEvoFilters();
+
+            if (AppState.activeTab === 'evolutivo') {
+                renderEvolutivoTab();
+            } else {
+                renderAll();
+            }
             ensureContinuousVideoLoop();
         }
 
@@ -1498,7 +1782,7 @@
         }
 
         /* =========================================================================
-           RENDERIZADO DE CADA SECCIÓN DEL INFORME
+           RENDERIZADO PESTAÑA 1: RESUMEN SUCURSAL / ZONA
            ========================================================================= */
         function renderAll() {
             const zoneOficinas = getZoneOnlyOficinas();
@@ -1652,7 +1936,6 @@
             ensureContinuousVideoLoop();
         }
 
-        // Calcula filas de sucursal afectadas por Zona, Mes y Año
         function computeSucursalTtpRows(zoneOficinas) {
             const { zona, mes, anio } = AppState.filters;
             const ttpByOffice = new Map();
@@ -1886,9 +2169,7 @@
             for (const r of filteredBd) {
                 const rawName = String(r.asistente ?? '').trim();
                 const normName = normalizeText(rawName);
-                if (!rawName || ['(en blanco)', 'en blanco', 'nan', 'null', '-', 'sin ejecutivo', 'sin asistente'].includes(normName)) {
-                    continue;
-                }
+                if (isInvalidAsistente(rawName)) continue;
 
                 if (!map.has(normName)) {
                     map.set(normName, {
@@ -2089,6 +2370,621 @@
         }
 
         /* =========================================================================
+           LÓGICA Y RENDERIZADO PESTAÑA 2: EVOLUTIVO MENSUAL
+           ========================================================================= */
+        function populateEvoFilters() {
+            const zonaSel = document.getElementById('evo-filter-zona');
+            const orderedZones = ['NORTE', 'CENTRO', 'SANTIAGO', 'SUR'];
+            const extraZones = [...new Set(
+                [...AppState.oficinasRows.map(r => r.zona), ...AppState.encuestasDetalle.map(r => r.zona)]
+                    .filter(z => z && z !== 'SIN ZONA' && !orderedZones.includes(z))
+            )].sort();
+            const allZones = [...orderedZones, ...extraZones];
+
+            const prevZona = AppState.evoFilters.zona;
+            zonaSel.innerHTML = `<option value="ALL">Todas las Zonas</option>` +
+                allZones.map(z => `<option value="${z}">${z}</option>`).join('');
+            zonaSel.value = allZones.includes(prevZona) ? prevZona : 'ALL';
+            AppState.evoFilters.zona = zonaSel.value;
+
+            updateEvoSucursalOptions();
+        }
+
+        function updateEvoSucursalOptions() {
+            const sucSel = document.getElementById('evo-filter-sucursal');
+            const zonaFilter = AppState.evoFilters.zona;
+
+            const sucursalesSet = new Map();
+            for (const r of AppState.oficinasRows) {
+                if (zonaFilter !== 'ALL' && r.zona !== zonaFilter) continue;
+                if (r.oficina && r.oficina !== 'SIN OFICINA') {
+                    sucursalesSet.set(cleanOfficeKey(r.oficina), r.oficina);
+                }
+            }
+            for (const rec of AppState.encuestasDetalle) {
+                if (zonaFilter !== 'ALL' && rec.zona !== zonaFilter) continue;
+                if (rec.canal && rec.canal !== 'SIN OFICINA' && !sucursalesSet.has(rec.canalKey)) {
+                    sucursalesSet.set(rec.canalKey, rec.canal);
+                }
+            }
+
+            const sortedSucursales = Array.from(sucursalesSet.values()).sort((a, b) => a.localeCompare(b, 'es'));
+            const prevSuc = AppState.evoFilters.sucursal;
+
+            sucSel.innerHTML = `<option value="ALL">Todas las Sucursales (${sortedSucursales.length})</option>` +
+                sortedSucursales.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+
+            if (prevSuc !== 'ALL' && sortedSucursales.includes(prevSuc)) {
+                sucSel.value = prevSuc;
+            } else {
+                sucSel.value = 'ALL';
+                AppState.evoFilters.sucursal = 'ALL';
+            }
+        }
+
+        function getAvailablePeriods() {
+            const keys = [...new Set(AppState.encuestasDetalle.map(r => r.sortKey).filter(Boolean))].sort();
+            return keys.map(sk => ({
+                sortKey: sk,
+                label: formatPeriodShortLabel(sk)
+            }));
+        }
+
+        function matchesSucursal(rec, targetSucKey) {
+            if (!targetSucKey) return true;
+            if (!rec.canalKey) return false;
+            if (rec.canalKey === targetSucKey) return true;
+            if (targetSucKey.length >= 5 && (rec.canalKey.includes(targetSucKey) || targetSucKey.includes(rec.canalKey))) {
+                return true;
+            }
+            return false;
+        }
+
+        function buildMonthlySeriesMatrix(records, periods, groupFn, extraColsFn, seedItems = []) {
+            const groups = new Map();
+
+            for (const seed of seedItems) {
+                if (!seed.key || groups.has(seed.key)) continue;
+                groups.set(seed.key, {
+                    key: seed.key,
+                    label: seed.label,
+                    extra: seed.extra || '',
+                    byPeriod: new Map(),
+                    totProm: 0,
+                    totPas: 0,
+                    totDet: 0,
+                    totEnc: 0
+                });
+            }
+
+            for (const rec of records) {
+                if (!rec.sortKey) continue;
+                const g = groupFn(rec);
+                if (!g || !g.key) continue;
+
+                if (!groups.has(g.key)) {
+                    groups.set(g.key, {
+                        key: g.key,
+                        label: g.label,
+                        extra: extraColsFn ? extraColsFn(rec) : '',
+                        byPeriod: new Map(),
+                        totProm: 0,
+                        totPas: 0,
+                        totDet: 0,
+                        totEnc: 0
+                    });
+                }
+
+                const entry = groups.get(g.key);
+                if (!entry.extra && extraColsFn) {
+                    entry.extra = extraColsFn(rec);
+                }
+                if (!entry.byPeriod.has(rec.sortKey)) {
+                    entry.byPeriod.set(rec.sortKey, { prom: 0, pas: 0, det: 0, enc: 0 });
+                }
+                const pStats = entry.byPeriod.get(rec.sortKey);
+                pStats.prom += rec.promotor;
+                pStats.pas += rec.pasivo;
+                pStats.det += rec.detractor;
+                pStats.enc += (rec.promotor + rec.pasivo + rec.detractor);
+
+                entry.totProm += rec.promotor;
+                entry.totPas += rec.pasivo;
+                entry.totDet += rec.detractor;
+                entry.totEnc += (rec.promotor + rec.pasivo + rec.detractor);
+            }
+
+            return Array.from(groups.values()).map(item => {
+                const monthlyValues = periods.map(p => {
+                    const st = item.byPeriod.get(p.sortKey);
+                    if (!st || st.enc === 0) return null;
+                    return calcNpsFormulaPct(st.prom, st.det, st.enc);
+                });
+
+                const validMonths = monthlyValues.filter(v => v !== null);
+                const avgMonthlyPct = validMonths.length > 0
+                    ? validMonths.reduce((s, v) => s + v, 0) / validMonths.length
+                    : 0;
+                const weightedNpsPct = calcNpsFormulaPct(item.totProm, item.totDet, item.totEnc);
+
+                return {
+                    ...item,
+                    hasAnyData: validMonths.length > 0,
+                    monthlyValues,
+                    avgPct: avgMonthlyPct,
+                    weightedNpsPct
+                };
+            });
+        }
+
+        function renderEvolutivoHeader(periods) {
+            const { zona, sucursal } = AppState.evoFilters;
+            const targetSucKey = sucursal !== 'ALL' ? cleanOfficeKey(sucursal) : '';
+
+            document.getElementById('evo-header-context').textContent =
+                `Zona: ${zona === 'ALL' ? 'TODAS' : zona} • Sucursal: ${sucursal === 'ALL' ? 'TODAS' : sucursal} • Meta: 46.0%`;
+
+            const filteredAll = AppState.encuestasDetalle.filter(rec => {
+                if (zona !== 'ALL' && rec.zona !== zona) return false;
+                if (!matchesSucursal(rec, targetSucKey)) return false;
+                return true;
+            });
+
+            const monthCards = periods.map(p => {
+                const recs = filteredAll.filter(r => r.sortKey === p.sortKey);
+                const prom = recs.reduce((s, r) => s + r.promotor, 0);
+                const det = recs.reduce((s, r) => s + r.detractor, 0);
+                const enc = recs.reduce((s, r) => s + r.promotor + r.pasivo + r.detractor, 0);
+                const hasData = enc > 0;
+                const npsVal = hasData ? calcNpsFormulaPct(prom, det, enc) : null;
+                return {
+                    label: p.label,
+                    npsVal,
+                    enc
+                };
+            });
+
+            const validMonthVals = monthCards.filter(m => m.npsVal !== null).map(m => m.npsVal);
+            const avgAllMonths = validMonthVals.length > 0
+                ? validMonthVals.reduce((s, v) => s + v, 0) / validMonthVals.length
+                : 0;
+
+            const container = document.getElementById('evo-header-months-grid');
+
+            const getTextColor = (val) => {
+                if (val === null) return 'text-slate-400';
+                if (val >= Config.metaNpsAtencion) return 'text-emerald-400';
+                if (val >= 35.0) return 'text-amber-300';
+                return 'text-rose-300';
+            };
+
+            const avgCardHtml = `
+                <div class="exec-stat-card p-3.5 text-center ring-2 ring-sky-300/75 bg-[#163d6b] flex flex-col justify-center">
+                    <span class="block text-[11px] font-bold uppercase tracking-wider text-sky-200">Promedio Meses</span>
+                    <span class="block text-2xl sm:text-[26px] font-extrabold mt-1 tabular-nums leading-none ${getTextColor(validMonthVals.length > 0 ? avgAllMonths : null)}">
+                        ${validMonthVals.length > 0 ? formatPct(avgAllMonths) : '-'}
+                    </span>
+                    <span class="block text-[10px] font-semibold text-slate-300 mt-1.5 tabular-nums">
+                        ${validMonthVals.length} ${validMonthVals.length === 1 ? 'mes' : 'meses'} • Meta 46%
+                    </span>
+                </div>
+            `;
+
+            const monthsHtml = monthCards.map(m => `
+                <div class="exec-stat-card p-3.5 text-center flex flex-col justify-center">
+                    <span class="block text-xs font-semibold text-slate-300">${m.label}</span>
+                    <span class="block text-xl sm:text-2xl font-extrabold mt-1 tabular-nums leading-none ${getTextColor(m.npsVal)}">
+                        ${m.npsVal !== null ? formatPct(m.npsVal) : '-'}
+                    </span>
+                    <span class="block text-[10px] font-medium text-slate-300/80 mt-1.5 tabular-nums">
+                        ${formatInt(m.enc)} enc.
+                    </span>
+                </div>
+            `).join('');
+
+            container.innerHTML = avgCardHtml + monthsHtml;
+        }
+
+        function renderLineChartWithMeta(canvasId, chartKey, periods, datasets) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            if (AppState.charts[chartKey]) {
+                AppState.charts[chartKey].destroy();
+                AppState.charts[chartKey] = null;
+            }
+
+            const palette = [
+                '#08203e', '#059669', '#2563eb', '#d97706', '#7c3aed',
+                '#0891b2', '#db2777', '#4f46e5', '#15803d', '#b45309'
+            ];
+
+            const chartDatasets = datasets.map((ds, idx) => {
+                const color = palette[idx % palette.length];
+                return {
+                    label: ds.label,
+                    data: ds.data,
+                    borderColor: color,
+                    backgroundColor: color,
+                    borderWidth: datasets.length === 1 ? 3 : 2.5,
+                    pointRadius: datasets.length === 1 ? 5 : 4,
+                    pointHoverRadius: 6,
+                    tension: 0.25,
+                    spanGaps: true
+                };
+            });
+
+            // Línea de Meta 46%
+            chartDatasets.push({
+                label: 'Meta (46.0%)',
+                data: periods.map(() => Config.metaNpsAtencion),
+                borderColor: '#e11d48',
+                backgroundColor: '#e11d48',
+                borderWidth: 2,
+                borderDash: [6, 6],
+                pointRadius: 0,
+                pointHoverRadius: 0,
+                fill: false,
+                tension: 0
+            });
+
+            AppState.charts[chartKey] = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: periods.map(p => p.label),
+                    datasets: chartDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                font: { size: 11, weight: '600' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    const v = ctx.parsed.y;
+                                    if (v === null || v === undefined) return `${ctx.dataset.label}: Sin dato`;
+                                    return `${ctx.dataset.label}: ${Number(v).toFixed(1)}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            suggestedMin: 0,
+                            suggestedMax: 80,
+                            ticks: {
+                                callback: (val) => `${val}%`,
+                                font: { size: 11 }
+                            },
+                            grid: {
+                                color: 'rgba(148, 163, 184, 0.2)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: { size: 11, weight: '600' }
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartForSection({
+            periods,
+            rows,
+            selectedKey,
+            canvasId,
+            chartKey,
+            titleId,
+            defaultTitle,
+            selectedPrefix,
+            maxChartSeries = 8
+        }) {
+            const titleEl = document.getElementById(titleId);
+            const selectedRow = selectedKey
+                ? rows.find(r => `${r.key}__${r.extra || ''}` === selectedKey)
+                : null;
+
+            if (selectedRow) {
+                if (titleEl) {
+                    const extraTxt = selectedRow.extra ? ` (${selectedRow.extra})` : '';
+                    titleEl.textContent = `${selectedPrefix}: ${selectedRow.label}${extraTxt} • Meta: 46.0% (Haz clic de nuevo en la fila para ver todos)`;
+                }
+                renderLineChartWithMeta(canvasId, chartKey, periods, [{
+                    label: selectedRow.label,
+                    data: selectedRow.monthlyValues
+                }]);
+            } else {
+                if (titleEl) {
+                    titleEl.textContent = defaultTitle;
+                }
+                const seriesForChart = rows.slice(0, maxChartSeries).map(r => ({
+                    label: r.label,
+                    data: r.monthlyValues
+                }));
+                renderLineChartWithMeta(canvasId, chartKey, periods, seriesForChart);
+            }
+        }
+
+        function renderEvoTableAndChart({
+            periods,
+            rows,
+            entityHeader,
+            extraHeader,
+            theadId,
+            tbodyId,
+            tfootId,
+            tableId,
+            rowHighlightKey,
+            canvasId,
+            chartKey,
+            titleId,
+            defaultTitle,
+            selectedPrefix,
+            maxChartSeries = 8
+        }) {
+            const thead = document.getElementById(theadId);
+            const tbody = document.getElementById(tbodyId);
+            const tfoot = document.getElementById(tfootId);
+
+            const monthColsHtml = periods.map(p =>
+                `<th class="py-2.5 px-3 text-center whitespace-nowrap">${p.label}</th>`
+            ).join('');
+
+            thead.innerHTML = `
+                <tr class="bg-[#08203e] text-white text-xs font-semibold">
+                    <th class="py-2.5 px-3 text-left whitespace-nowrap">${entityHeader}</th>
+                    ${extraHeader ? `<th class="py-2.5 px-3 text-center whitespace-nowrap">${extraHeader}</th>` : ''}
+                    ${monthColsHtml}
+                    <th class="py-2.5 px-3 text-center whitespace-nowrap bg-[#0c2d57]">Promedio</th>
+                </tr>
+            `;
+
+            const colSpan = 2 + periods.length + (extraHeader ? 1 : 0);
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-6 text-center text-slate-500">Sin datos TTP para los filtros seleccionados.</td></tr>`;
+                tfoot.innerHTML = '';
+                renderLineChartWithMeta(canvasId, chartKey, periods, []);
+                return;
+            }
+
+            let selectedKey = AppState.selectedRowKeys[rowHighlightKey];
+            if (selectedKey && !rows.some(r => `${r.key}__${r.extra || ''}` === selectedKey)) {
+                AppState.selectedRowKeys[rowHighlightKey] = null;
+                selectedKey = null;
+            }
+
+            tbody.innerHTML = rows.map(r => {
+                const rKey = `${r.key}__${r.extra || ''}`;
+                const isSel = selectedKey === rKey ? ' row-selected' : '';
+                const avgBadge = r.hasAnyData
+                    ? getGoalSemaphoreClasses(r.avgPct, false)
+                    : 'bg-slate-100 text-slate-500 border border-slate-200';
+
+                const cellsHtml = r.monthlyValues.map(val => {
+                    if (val === null) {
+                        return `<td class="py-2 px-3 text-center text-slate-400 tabular-nums">-</td>`;
+                    }
+                    const badge = getGoalSemaphoreClasses(val, false);
+                    return `
+                        <td class="py-2 px-3 text-center tabular-nums">
+                            <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${badge}">
+                                ${formatPct(val)}
+                            </span>
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr data-row-key="${rKey.replace(/"/g, '&quot;')}" class="hover:bg-sky-50/50${isSel}">
+                        <td class="py-2.5 px-3 text-left font-bold text-slate-900 whitespace-nowrap">${r.label}</td>
+                        ${extraHeader ? `<td class="py-2.5 px-3 text-center text-slate-600 whitespace-nowrap">${r.extra || '-'}</td>` : ''}
+                        ${cellsHtml}
+                        <td class="py-2.5 px-3 text-center tabular-nums bg-slate-50/70">
+                            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${avgBadge}">
+                                ${r.hasAnyData ? formatPct(r.avgPct) : '-'}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            const totalByMonth = periods.map((_, pIdx) => {
+                const vals = rows.map(r => r.monthlyValues[pIdx]).filter(v => v !== null);
+                if (vals.length === 0) return null;
+                return vals.reduce((s, v) => s + v, 0) / vals.length;
+            });
+
+            const validTotalMonths = totalByMonth.filter(v => v !== null);
+            const totalAvg = validTotalMonths.length > 0
+                ? validTotalMonths.reduce((s, v) => s + v, 0) / validTotalMonths.length
+                : 0;
+
+            const footerMonthsHtml = totalByMonth.map(v =>
+                `<td class="py-2.5 px-3 text-center tabular-nums">${v !== null ? formatPct(v) : '-'}</td>`
+            ).join('');
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td class="py-2.5 px-3 text-left font-extrabold text-[#08203e]">PROMEDIO GENERAL (${rows.length})</td>
+                    ${extraHeader ? `<td class="py-2.5 px-3 text-center text-slate-500">-</td>` : ''}
+                    ${footerMonthsHtml}
+                    <td class="py-2.5 px-3 text-center font-extrabold text-[#08203e] tabular-nums bg-slate-200/70">${formatPct(totalAvg)}</td>
+                </tr>
+            `;
+
+            bindRowHighlighting(tableId, rowHighlightKey, (newSelectedKey) => {
+                updateChartForSection({
+                    periods,
+                    rows,
+                    selectedKey: newSelectedKey,
+                    canvasId,
+                    chartKey,
+                    titleId,
+                    defaultTitle,
+                    selectedPrefix,
+                    maxChartSeries
+                });
+            });
+
+            updateChartForSection({
+                periods,
+                rows,
+                selectedKey,
+                canvasId,
+                chartKey,
+                titleId,
+                defaultTitle,
+                selectedPrefix,
+                maxChartSeries
+            });
+        }
+
+        function renderEvolutivoTab() {
+            const periods = getAvailablePeriods();
+            const { zona, sucursal, sucursalSearch, asistenteSearch } = AppState.evoFilters;
+            const targetSucKey = sucursal !== 'ALL' ? cleanOfficeKey(sucursal) : '';
+
+            // 1. Encabezado afectado por los filtros activos (Zona y Sucursal)
+            renderEvolutivoHeader(periods);
+
+            // 2. ZONA: NO afectada por ningún filtro
+            const recordsForZona = AppState.encuestasDetalle.filter(rec => {
+                return rec.zona && rec.zona !== 'SIN ZONA';
+            });
+            const zoneOrder = { NORTE: 1, CENTRO: 2, SANTIAGO: 3, SUR: 4 };
+            const zonaRows = buildMonthlySeriesMatrix(
+                recordsForZona,
+                periods,
+                rec => ({ key: rec.zona, label: rec.zona }),
+                null
+            ).sort((a, b) => (zoneOrder[a.key] || 99) - (zoneOrder[b.key] || 99) || a.label.localeCompare(b.label, 'es'));
+
+            renderEvoTableAndChart({
+                periods,
+                rows: zonaRows,
+                entityHeader: 'Zona',
+                extraHeader: null,
+                theadId: 'evo-zona-thead',
+                tbodyId: 'evo-zona-tbody',
+                tfootId: 'evo-zona-tfoot',
+                tableId: 'table-evo-zona',
+                rowHighlightKey: 'evoZona',
+                canvasId: 'chart-evo-zona',
+                chartKey: 'evoZona',
+                titleId: 'chart-evo-zona-title',
+                defaultTitle: 'Tendencia Mensual NPS Atención por Zona (Meta: 46.0%)',
+                selectedPrefix: 'Tendencia Mensual NPS Atención • Zona seleccionada',
+                maxChartSeries: 10
+            });
+
+            // 3. SUCURSAL: Solo afectada por filtro Zona (no afectada por filtro Sucursal)
+            const seedSucursales = AppState.oficinasRows
+                .filter(r => {
+                    if (zona !== 'ALL' && r.zona !== zona) return false;
+                    return r.oficina && r.oficina !== 'SIN OFICINA';
+                })
+                .map(r => ({
+                    key: cleanOfficeKey(r.oficina),
+                    label: r.oficina,
+                    extra: r.zona
+                }));
+
+            const recordsForSucursal = AppState.encuestasDetalle.filter(rec => {
+                if (zona !== 'ALL' && rec.zona !== zona) return false;
+                return rec.canal && rec.canal !== 'SIN OFICINA';
+            });
+            const sucSearchNorm = normalizeText(sucursalSearch);
+            const sucursalRows = buildMonthlySeriesMatrix(
+                recordsForSucursal,
+                periods,
+                rec => ({ key: rec.canalKey || normalizeText(rec.canal), label: rec.canal }),
+                rec => rec.zona,
+                seedSucursales
+            )
+                .filter(r => !sucSearchNorm || normalizeText(r.label).includes(sucSearchNorm) || normalizeText(r.extra).includes(sucSearchNorm))
+                .sort((a, b) => {
+                    if (a.hasAnyData !== b.hasAnyData) return a.hasAnyData ? -1 : 1;
+                    return b.avgPct - a.avgPct || a.label.localeCompare(b.label, 'es');
+                });
+
+            document.getElementById('evo-sucursal-subtitle').innerHTML =
+                `Mostrando <strong>${sucursalRows.length}</strong> ${sucursalRows.length === 1 ? 'sucursal' : 'sucursales'} • Afectado únicamente por el filtro <strong class="text-slate-700">Zona</strong> • Haz clic en una fila para filtrar el gráfico`;
+
+            const defaultSucChartTitle = `Tendencia Mensual NPS Atención por Sucursal (Top ${Math.min(8, sucursalRows.length)} • Meta: 46.0%)`;
+
+            renderEvoTableAndChart({
+                periods,
+                rows: sucursalRows,
+                entityHeader: 'Sucursal',
+                extraHeader: 'Zona',
+                theadId: 'evo-sucursal-thead',
+                tbodyId: 'evo-sucursal-tbody',
+                tfootId: 'evo-sucursal-tfoot',
+                tableId: 'table-evo-sucursal',
+                rowHighlightKey: 'evoSucursal',
+                canvasId: 'chart-evo-sucursal',
+                chartKey: 'evoSucursal',
+                titleId: 'chart-evo-sucursal-title',
+                defaultTitle: defaultSucChartTitle,
+                selectedPrefix: 'Tendencia Mensual NPS Atención • Sucursal seleccionada',
+                maxChartSeries: 8
+            });
+
+            // 4. ASISTENTE COMERCIAL: Afectado por filtro Zona y Sucursal
+            const recordsForAsistente = AppState.encuestasDetalle.filter(rec => {
+                if (zona !== 'ALL' && rec.zona !== zona) return false;
+                if (!matchesSucursal(rec, targetSucKey)) return false;
+                return !isInvalidAsistente(rec.asistente);
+            });
+            const asistSearchNorm = normalizeText(asistenteSearch);
+            const asistenteRows = buildMonthlySeriesMatrix(
+                recordsForAsistente,
+                periods,
+                rec => ({ key: rec.asistenteKey, label: rec.asistente }),
+                rec => rec.canal
+            )
+                .filter(r => !asistSearchNorm || normalizeText(r.label).includes(asistSearchNorm) || normalizeText(r.extra).includes(asistSearchNorm))
+                .sort((a, b) => b.avgPct - a.avgPct || a.label.localeCompare(b.label, 'es'));
+
+            const defaultAsistChartTitle = `Tendencia Mensual NPS Atención por Asistente Comercial (Top ${Math.min(8, asistenteRows.length)} • Meta: 46.0%)`;
+
+            renderEvoTableAndChart({
+                periods,
+                rows: asistenteRows,
+                entityHeader: 'Asistente Comercial',
+                extraHeader: 'Sucursal',
+                theadId: 'evo-asistente-thead',
+                tbodyId: 'evo-asistente-tbody',
+                tfootId: 'evo-asistente-tfoot',
+                tableId: 'table-evo-asistente',
+                rowHighlightKey: 'evoAsistente',
+                canvasId: 'chart-evo-asistente',
+                chartKey: 'evoAsistente',
+                titleId: 'chart-evo-asistente-title',
+                defaultTitle: defaultAsistChartTitle,
+                selectedPrefix: 'Tendencia Mensual NPS Atención • Asistente seleccionado',
+                maxChartSeries: 8
+            });
+        }
+
+        /* =========================================================================
            EXPORTACIÓN A IMAGEN PNG
            ========================================================================= */
         async function exportElementToPng(elementId, fileNamePrefix) {
@@ -2124,6 +3020,11 @@
             ensureContinuousVideoLoop();
             setInterval(ensureContinuousVideoLoop, 2000);
 
+            // Navegación de pestañas
+            document.getElementById('tab-btn-resumen').addEventListener('click', () => switchTab('resumen'));
+            document.getElementById('tab-btn-evolutivo').addEventListener('click', () => switchTab('evolutivo'));
+
+            // Conexión Google Sheets y carga local
             document.getElementById('btn-sync-gsheet').addEventListener('click', () => syncFromGoogleSheet({ silentToast: false }));
             document.getElementById('btn-hero-connect-gs').addEventListener('click', () => syncFromGoogleSheet({ silentToast: false }));
 
@@ -2148,10 +3049,21 @@
                 );
             });
 
-            document.getElementById('btn-export-full-png').addEventListener('click', () => exportElementToPng('dashboard-wrapper', 'Experiencia_Clientes_Informe'));
+            // Botones PNG
+            document.getElementById('btn-export-full-png').addEventListener('click', () => {
+                if (AppState.activeTab === 'evolutivo') {
+                    exportElementToPng('tab-panel-evolutivo', 'Experiencia_Clientes_Evolutivo_Mensual');
+                } else {
+                    exportElementToPng('tab-panel-resumen', 'Experiencia_Clientes_Resumen');
+                }
+            });
             document.getElementById('btn-export-sucursal-png').addEventListener('click', () => exportElementToPng('section-nps-sucursal', 'NPS_por_Sucursal'));
             document.getElementById('btn-export-asistentes-png').addEventListener('click', () => exportElementToPng('section-asistentes', 'Asistentes_Comerciales'));
+            document.getElementById('btn-export-evo-zona-png').addEventListener('click', () => exportElementToPng('section-evo-zona', 'Evolutivo_Mensual_Zona'));
+            document.getElementById('btn-export-evo-sucursal-png').addEventListener('click', () => exportElementToPng('section-evo-sucursal', 'Evolutivo_Mensual_Sucursal'));
+            document.getElementById('btn-export-evo-asistente-png').addEventListener('click', () => exportElementToPng('section-evo-asistente', 'Evolutivo_Mensual_Asistente'));
 
+            // Filtros Pestaña 1 (Resumen)
             document.getElementById('filter-zona').addEventListener('change', (e) => {
                 AppState.filters.zona = e.target.value;
                 AppState.asistentesPage = 1;
@@ -2211,6 +3123,48 @@
                 AppState.filters.asistenteSort = e.target.value;
                 AppState.asistentesPage = 1;
                 renderAsistentesSection(getFilteredBdRecords());
+            });
+
+            // Filtros Pestaña 2 (Evolutivo Mensual)
+            document.getElementById('evo-filter-zona').addEventListener('change', (e) => {
+                AppState.evoFilters.zona = e.target.value;
+                AppState.selectedRowKeys.evoZona = null;
+                AppState.selectedRowKeys.evoSucursal = null;
+                AppState.selectedRowKeys.evoAsistente = null;
+                updateEvoSucursalOptions();
+                renderEvolutivoTab();
+            });
+
+            document.getElementById('evo-filter-sucursal').addEventListener('change', (e) => {
+                AppState.evoFilters.sucursal = e.target.value;
+                AppState.selectedRowKeys.evoSucursal = null;
+                AppState.selectedRowKeys.evoAsistente = null;
+                renderEvolutivoTab();
+            });
+
+            document.getElementById('btn-evo-clear-filters').addEventListener('click', () => {
+                AppState.evoFilters.zona = 'ALL';
+                AppState.evoFilters.sucursal = 'ALL';
+                AppState.evoFilters.sucursalSearch = '';
+                AppState.evoFilters.asistenteSearch = '';
+                AppState.selectedRowKeys.evoZona = null;
+                AppState.selectedRowKeys.evoSucursal = null;
+                AppState.selectedRowKeys.evoAsistente = null;
+                document.getElementById('evo-filter-zona').value = 'ALL';
+                document.getElementById('evo-sucursal-search').value = '';
+                document.getElementById('evo-asistente-search').value = '';
+                updateEvoSucursalOptions();
+                renderEvolutivoTab();
+            });
+
+            document.getElementById('evo-sucursal-search').addEventListener('input', (e) => {
+                AppState.evoFilters.sucursalSearch = e.target.value;
+                renderEvolutivoTab();
+            });
+
+            document.getElementById('evo-asistente-search').addEventListener('input', (e) => {
+                AppState.evoFilters.asistenteSearch = e.target.value;
+                renderEvolutivoTab();
             });
 
             syncFromGoogleSheet({ silentToast: true });
