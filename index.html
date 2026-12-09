@@ -273,7 +273,7 @@
       color: #fff;
     }
 
-    /* Pills de NPS País y Zonas (Filas 4 a 9 de Seguimiento Experiencia Cliente) */
+    /* Pills de NPS País y Zonas (Hoja "Seguimiento Experiencia Cliente", Col 24 "NPS ATENCIÓN") */
     .zones-strip {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -842,20 +842,20 @@
     <!-- PANEL CONFIGURACIÓN GOOGLE SHEETS -->
     <div class="gsheet-panel" id="gsheetPanel" data-html2canvas-ignore="true">
       <div style="font-size:12.5px; font-weight:600; color:var(--ripley-purple-dark); margin-bottom:8px;">
-        Enlace de Google Sheets (Archivo "Diciembre")
+        Enlace de Google Sheets (Archivo "Experiencia Clientes")
       </div>
       <div class="gsheet-row">
         <input
           type="text"
           id="gsheetUrlInput"
           class="gsheet-input"
-          value="https://docs.google.com/spreadsheets/d/1SJKiHxbnOpVu0eVRGbLMt92CHAjsG5GDqoCga1K57aY/edit?gid=330931732#gid=330931732"
+          value="https://docs.google.com/spreadsheets/d/1SJKiHxbnOpVu0eVRGbLMt92CHAjsG5GDqoCga1K57aY/edit?gid=0#gid=0"
           placeholder="Pega aquí la URL o ID de Google Sheets..."
         />
         <button class="btn btn-primary" id="btnApplyGsheet" type="button">Conectar y Cargar</button>
       </div>
       <div style="font-size:11.5px; color:var(--text-secondary); margin-top:6px;">
-        Si el navegador bloquea la descarga directa por CORS o permisos de Drive, usa <strong>Cargar Excel Local</strong> o publica/comparte el archivo en Drive con acceso público.
+        Si el navegador bloquea la descarga directa por permisos de Drive, usa <strong>Cargar Excel Local</strong> o comparte el archivo en Drive con acceso de lectura.
       </div>
     </div>
 
@@ -866,10 +866,10 @@
           <h1 class="exec-title">Análisis Experiencia de Clientes</h1>
           <p class="exec-subtitle">Comentarios, experiencia y nps</p>
         </div>
-        <div class="period-tag" id="periodBadge">Experiencia Clientes · Diciembre</div>
+        <div class="period-tag" id="periodBadge">Experiencia Clientes</div>
       </div>
 
-      <!-- NPS Total País y Zonas (Hoja "Seguimiento Experiencia Cliente", Filas 4 a 9, Col 13 "NPS ATENCIÓN") -->
+      <!-- NPS Total País y Zonas (Hoja "Seguimiento Experiencia Cliente", Col 24 "NPS ATENCIÓN") -->
       <div class="zones-strip" id="zonesStrip">
         <div class="zone-pill" id="pill-TOTAL PAIS">
           <span class="zone-pill-label">NPS Total País</span>
@@ -939,7 +939,7 @@
         <button class="btn" id="btnResetFilters" type="button">Limpiar Filtros</button>
       </div>
       <div class="filter-note">
-        * Las Tarjetas KPI (1–5), Distribución de Satisfacción y NPS por Sucursal responden exclusivamente a los filtros <strong>Zona</strong> y <strong>Oficina</strong>. Los Comentarios y Asistentes Comerciales responden a todos los filtros.
+        * Las Tarjetas KPI (1–5), Distribución de Satisfacción y NPS por Sucursal responden exclusivamente a los filtros <strong>Zona</strong> y <strong>Oficina</strong> (filas 10 a 55). Los Comentarios y Asistentes Comerciales responden a todos los filtros.
       </div>
     </section>
 
@@ -1027,7 +1027,7 @@
               <th>Pasivo Atenc% FONO</th>
               <th>Detractor Atenc% FONO</th>
               <th>NPS Atención</th>
-              <th>% Cumplimiento (Col 14)</th>
+              <th>% Cumplimiento (Col 25)</th>
               <th>Cumplimiento vs Meta (46%)</th>
             </tr>
           </thead>
@@ -1119,11 +1119,11 @@
     // ESTADO GLOBAL DEL INFORME
     // =========================================================================
     const DEFAULT_SHEET_ID = '1SJKiHxbnOpVu0eVRGbLMt92CHAjsG5GDqoCga1K57aY';
-    const DEFAULT_GID = '330931732';
+    const DEFAULT_GID = '0';
     const META_NPS = 0.46; // Meta 46%
 
     let state = {
-      headerZones: {},      // Filas 4 a 9 de "Seguimiento Experiencia Cliente"
+      headerZones: {},      // Resumen ejecutivo: CENTRO, NORTE, SANTIAGO, SUR y TOTAL PAIS
       periodText: '',
       branches: [],         // Filas 10 a 55 de "Seguimiento Experiencia Cliente"
       surveys: [],          // Registros de "BD_NPS_ISN"
@@ -1148,7 +1148,7 @@
       return normalizeText(str)
         .toUpperCase()
         .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
+        .replace(/[\u0300-\u036f]/g, '')
         .replace(/\s+/g, ' ');
     }
 
@@ -1221,7 +1221,6 @@
       return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
     }
 
-    // Convierte objeto payload de Google Visualization (gviz) a hoja SheetJS
     function gvizPayloadToWorksheet(payload, includeColLabels = false) {
       if (!payload || payload.status === 'error' || !payload.table || !Array.isArray(payload.table.rows)) {
         return null;
@@ -1238,7 +1237,6 @@
         const rowVals = (r.c || []).map(cell => {
           if (!cell) return '';
           if (cell.v === null || cell.v === undefined) return cell.f || '';
-          // Fechas en formato gviz: "Date(2026,11,1)"
           if (typeof cell.v === 'string' && /^Date\(\d+,\d+,\d+/.test(cell.v)) {
             if (cell.f) return cell.f;
             const parts = cell.v.match(/Date\((\d+),(\d+),(\d+)/);
@@ -1252,7 +1250,6 @@
       return XLSX.utils.aoa_to_sheet(aoa);
     }
 
-    // Carga una hoja de Google Sheets vía JSONP (<script>) por gid o nombre de hoja (evita CORS en local)
     function fetchSheetViaJsonp(sheetId, targetParam, headersParam = 0, timeoutMs = 15000) {
       return new Promise((resolve, reject) => {
         const cbName = '__gvizCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
@@ -1288,11 +1285,11 @@
           finished = true;
           clearTimeout(timer);
           cleanup();
-          reject(new Error(`No se pudo cargar el script desde Google Sheets para "${targetParam.label}"`));
+          reject(new Error(`No se pudo cargar desde Google Sheets para "${targetParam.label}"`));
         };
 
         const tqx = encodeURIComponent(`out:json;responseHandler:${cbName}`);
-        const targetQuery = targetParam.gid
+        const targetQuery = targetParam.gid !== undefined && targetParam.gid !== ''
           ? `gid=${encodeURIComponent(targetParam.gid)}`
           : `sheet=${encodeURIComponent(targetParam.sheet)}`;
         script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=${tqx}&headers=${headersParam}&${targetQuery}`;
@@ -1306,7 +1303,7 @@
         : (configOrId || { sheetId: DEFAULT_SHEET_ID, gid: DEFAULT_GID });
 
       const sheetId = config.sheetId;
-      const targetGid = config.gid || DEFAULT_GID;
+      const targetGid = config.gid !== undefined ? config.gid : DEFAULT_GID;
 
       setLoading(true, 'Conectando con Google Sheets...');
 
@@ -1314,14 +1311,13 @@
         const mergedWb = XLSX.utils.book_new();
         let loadedCount = 0;
 
-        // 1) Cargar hoja "Seguimiento Experiencia Cliente" usando el gid exacto (gid=330931732) con respaldo por nombre
         setLoading(true, 'Descargando hoja "Seguimiento Experiencia Cliente"...');
         let segPayload = null;
         try {
-          segPayload = await fetchSheetViaJsonp(sheetId, { gid: targetGid, label: 'Seguimiento Experiencia Cliente (gid=' + targetGid + ')' }, 0, 15000);
-        } catch (gidErr) {
-          console.warn('Fallo carga por gid, intentando por nombre de hoja:', gidErr);
           segPayload = await fetchSheetViaJsonp(sheetId, { sheet: 'Seguimiento Experiencia Cliente', label: 'Seguimiento Experiencia Cliente' }, 0, 15000);
+        } catch (sheetNameErr) {
+          console.warn('Intentando descarga por gid:', sheetNameErr);
+          segPayload = await fetchSheetViaJsonp(sheetId, { gid: targetGid, label: 'Seguimiento Experiencia Cliente (gid=' + targetGid + ')' }, 0, 15000);
         }
 
         if (segPayload) {
@@ -1332,7 +1328,6 @@
           }
         }
 
-        // 2) Cargar hoja "BD_NPS_ISN" (comentarios, segmentos, procesos y asistentes comerciales)
         setLoading(true, 'Descargando base de encuestas "BD_NPS_ISN"...');
         try {
           const bdPayload = await fetchSheetViaJsonp(sheetId, { sheet: 'BD_NPS_ISN', label: 'BD_NPS_ISN' }, 1, 20000);
@@ -1456,32 +1451,34 @@
       const idxZona = headers.indexOf('ZONA') !== -1 ? headers.indexOf('ZONA') : 2;
       const idxOficina = headers.indexOf('OFICINA') !== -1 ? headers.indexOf('OFICINA') : 4;
 
+      // Columnas NPS Atención (índices base-0 de columnas 20 a 25 en Excel)
       let idxProm = headers.findIndex(h => h.includes('PROMOTOR ATENC'));
-      if (idxProm === -1) idxProm = 19;
+      if (idxProm === -1) idxProm = 19; // Columna 20 (T)
 
       let idxPas = headers.findIndex(h => h.includes('PASIVO ATENC'));
-      if (idxPas === -1) idxPas = 20;
+      if (idxPas === -1) idxPas = 20;   // Columna 21 (U)
 
       let idxDet = headers.findIndex(h => h.includes('DETRACTOR ATENC'));
-      if (idxDet === -1) idxDet = 21;
+      if (idxDet === -1) idxDet = 21;   // Columna 22 (V)
 
       let idxTot = headers.findIndex(h => h.includes('TOTAL ENCUESTAS ATENC'));
-      if (idxTot === -1) idxTot = 22;
+      if (idxTot === -1) idxTot = 22;   // Columna 23 (W)
 
       let idxNpsAtenc = headers.findIndex((h, i) => i >= idxTot && h.includes('NPS ATENCION'));
-      if (idxNpsAtenc === -1) idxNpsAtenc = 23;
+      if (idxNpsAtenc === -1) idxNpsAtenc = 23; // Columna 24 (X)
 
-      let idxCumpAtenc = idxNpsAtenc + 1;
+      let idxCumpCol25 = idxNpsAtenc + 1; // Columna 25 (Y - Cumplimiento)
 
+      // 1. ENCABEZADO: Extrae CENTRO, NORTE, SANTIAGO, SUR y TOTAL PAIS de columna "Oficina" (y respaldo en "Zona")
       state.headerZones = {};
       const targetZones = ['CENTRO', 'SANTIAGO', 'SUR', 'NORTE', 'TOTAL PAIS'];
 
-      for (let r = headerIdx + 1; r <= Math.min(headerIdx + 7, rows.length - 1); r++) {
+      for (let r = headerIdx + 1; r <= Math.min(headerIdx + 8, rows.length - 1); r++) {
         const row = rows[r];
         if (!row) continue;
-        const zName = normalizeKey(row[idxZona]);
         const oName = normalizeKey(row[idxOficina]);
-        const key = targetZones.includes(zName) ? zName : (targetZones.includes(oName) ? oName : '');
+        const zName = normalizeKey(row[idxZona]);
+        const key = targetZones.includes(oName) ? oName : (targetZones.includes(zName) ? zName : '');
         if (key) {
           state.headerZones[key] = {
             zona: key,
@@ -1490,14 +1487,15 @@
             det: parseNum(row[idxDet]) || 0,
             total: parseNum(row[idxTot]) || 0,
             nps: parsePercent(row[idxNpsAtenc]),
-            cumplimientoCol14: parsePercent(row[idxCumpAtenc])
+            cumplimientoCol25: parsePercent(row[idxCumpCol25])
           };
         }
       }
 
+      // 2. TARJETAS KPI y TABLA: Extrae estrictamente desde la fila 10 hasta la fila 55 (índices 9 a 54 en base-0)
       state.branches = [];
-      const startBranchRow = headerIdx + 6;
-      const endBranchRow = rows.length - 1;
+      const startBranchRow = Math.max(headerIdx + 1, 9);
+      const endBranchRow = Math.min(rows.length - 1, 54);
 
       for (let r = startBranchRow; r <= endBranchRow; r++) {
         const row = rows[r];
@@ -1517,7 +1515,7 @@
           nps = (prom - det) / total;
         }
 
-        const cumpCol14 = parsePercent(row[idxCumpAtenc]);
+        const cumpCol25 = parsePercent(row[idxCumpCol25]);
 
         state.branches.push({
           zona,
@@ -1528,7 +1526,7 @@
           det,
           total,
           nps,
-          cumplimientoCol14
+          cumplimientoCol25
         });
       }
     }
@@ -1627,15 +1625,15 @@
       'este', 'si', 'porque', 'esta', 'entre', 'cuando', 'muy', 'sin', 'sobre', 'tambien',
       'me', 'hasta', 'hay', 'donde', 'quien', 'desde', 'todo', 'nos', 'durante', 'todos',
       'uno', 'les', 'ni', 'contra', 'otros', 'ese', 'eso', 'ante', 'ellos', 'e', 'esto', 'mi',
-      'antes', 'algunos', 'que', 'unos', 'yo', 'otro', 'otras', 'otra', 'el', 'tanto', 'esa',
+      'antes', 'algunos', 'unos', 'yo', 'otro', 'otras', 'otra', 'tanto', 'esa',
       'estos', 'mucho', 'quienes', 'nada', 'muchos', 'cual', 'poco', 'ella', 'estar', 'estas',
-      'algunas', 'algo', 'nosotros', 'mi', 'mis', 'tu', 'te', 'ti', 'tu', 'tus', 'ellas',
+      'algunas', 'algo', 'nosotros', 'mis', 'tu', 'te', 'ti', 'tus', 'ellas',
       'nosotras', 'vosotros', 'vosotras', 'os', 'mio', 'mia', 'mios', 'mias', 'tuyo', 'tuya',
       'suyo', 'suya', 'nuestro', 'nuestra', 'vuestro', 'vuestra', 'esos', 'esas', 'estoy',
-      'estas', 'esta', 'estamos', 'estais', 'estan', 'estaba', 'fue', 'era', 'son', 'ser',
+      'estamos', 'estais', 'estan', 'estaba', 'fue', 'era', 'son', 'ser',
       'tener', 'tiene', 'tienen', 'hace', 'hacer', 'bien', 'buena', 'bueno', 'mal', 'mala',
-      'fui', 'solo', 'mas', 'tan', 'asi', 'aqui', 'ahi', 'alli', 'ver', 'vez', 'veces', 'dia',
-      'dias', 'mes', 'ano', 'anos', 'cliente', 'ripley', 'banco', 'recibida', 'tu', 'solicitud'
+      'fui', 'solo', 'tan', 'asi', 'aqui', 'ahi', 'alli', 'ver', 'vez', 'veces', 'dia',
+      'dias', 'mes', 'ano', 'anos', 'cliente', 'ripley', 'banco', 'recibida', 'solicitud'
     ]);
 
     function extractTopThemes(commentsArray, topN = 5) {
@@ -1649,7 +1647,7 @@
         const cleaned = raw
           .toLowerCase()
           .normalize('NFD')
-          .replace(/[̀-ͯ]/g, '')
+          .replace(/[\u0300-\u036f]/g, '')
           .replace(/[^a-z0-9ñ\s]/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
@@ -1765,6 +1763,10 @@
       let totalNps = NaN;
       if (zona === 'ALL' && oficina === 'ALL' && state.headerZones['TOTAL PAIS']) {
         totalNps = state.headerZones['TOTAL PAIS'].nps;
+      } else if (zona !== 'ALL' && oficina === 'ALL' && state.headerZones[zona] && !isNaN(state.headerZones[zona].nps)) {
+        totalNps = state.headerZones[zona].nps;
+      } else if (filteredBranches.length === 1 && !isNaN(filteredBranches[0].nps)) {
+        totalNps = filteredBranches[0].nps;
       } else {
         const sumProm = filteredBranches.reduce((acc, b) => acc + b.prom, 0);
         const sumDet = filteredBranches.reduce((acc, b) => acc + b.det, 0);
@@ -1863,7 +1865,7 @@
       tbody.innerHTML = sorted.map(b => {
         const cumplimientoMeta = !isNaN(b.nps) ? (b.nps / META_NPS) : NaN;
         const pillClass = getCompliancePillClass(cumplimientoMeta);
-        const cumpCol14Text = !isNaN(b.cumplimientoCol14) ? formatPct(b.cumplimientoCol14, 1) : '--';
+        const cumpCol25Text = !isNaN(b.cumplimientoCol25) ? formatPct(b.cumplimientoCol25, 1) : '--';
         const cumpMetaText = !isNaN(cumplimientoMeta) ? formatPct(cumplimientoMeta, 1) : '--';
 
         return `
@@ -1874,7 +1876,7 @@
             <td>${formatInt(b.pas)}</td>
             <td>${formatInt(b.det)}</td>
             <td><strong>${formatPct(b.nps, 1)}</strong></td>
-            <td>${cumpCol14Text}</td>
+            <td>${cumpCol25Text}</td>
             <td><span class="pill-sem ${pillClass}">${cumpMetaText}</span></td>
           </tr>
         `;
